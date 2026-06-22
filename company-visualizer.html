@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Company Intelligence Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#FAFAF8;--surface:#FFFFFF;--surface2:#F4F3EF;--border:#E5E3DC;--border2:#D0CEC5;
+  --text-primary:#1A1A18;--text-secondary:#6B6960;--text-muted:#9E9C94;
+  --accent:#2563EB;--accent-light:#EFF4FF;--accent-dark:#1D4ED8;
+  --green:#16A34A;--green-light:#F0FDF4;--amber:#D97706;--amber-light:#FFFBEB;
+  --red:#DC2626;--red-light:#FEF2F2;--purple:#7C3AED;--purple-light:#F5F3FF;
+  --radius:10px;--radius-sm:6px;
+}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text-primary);min-height:100vh;font-size:14px;line-height:1.6}
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 2rem;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;letter-spacing:-0.3px}
+.logo-icon{width:28px;height:28px;background:var(--text-primary);border-radius:6px;display:flex;align-items:center;justify-content:center}
+.logo-icon svg{fill:white}
+.header-actions{display:flex;align-items:center;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:var(--radius-sm);font-size:13px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text-primary);transition:all 0.15s;text-decoration:none;font-family:inherit}
+.btn:hover{background:var(--surface2);border-color:var(--border2)}
+.btn-primary{background:var(--accent);color:white;border-color:var(--accent)}
+.btn-primary:hover{background:var(--accent-dark);border-color:var(--accent-dark)}
+main{max-width:1160px;margin:0 auto;padding:2rem 1.5rem}
+#upload-zone{border:1.5px dashed var(--border2);border-radius:14px;padding:3.5rem 2rem;text-align:center;background:var(--surface);cursor:pointer;transition:all 0.2s;margin-bottom:2rem}
+#upload-zone:hover,#upload-zone.drag-over{border-color:var(--accent);background:var(--accent-light)}
+.upload-icon{width:52px;height:52px;background:var(--surface2);border-radius:12px;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;transition:background 0.2s}
+#upload-zone:hover .upload-icon{background:#DBEAFE}
+#upload-zone h2{font-size:16px;font-weight:600;margin-bottom:6px}
+#upload-zone p{font-size:13px;color:var(--text-secondary);margin-bottom:1.25rem}
+.file-types{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.file-type-badge{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:500;border:1px solid var(--border);background:var(--surface2);color:var(--text-secondary)}
+#file-input{display:none}
+#company-bar{display:none;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem 1.25rem;margin-bottom:1.5rem;align-items:center;gap:1rem;flex-wrap:wrap}
+.company-name-block{display:flex;align-items:center;gap:12px;flex:1;min-width:200px}
+.company-avatar{width:40px;height:40px;border-radius:8px;background:var(--text-primary);color:white;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;flex-shrink:0}
+.company-name{font-weight:600;font-size:16px}
+.company-meta{font-size:12px;color:var(--text-secondary);margin-top:1px}
+.company-tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:500;border:1px solid}
+.tag-blue{background:var(--accent-light);color:var(--accent);border-color:#BFDBFE}
+.tag-green{background:var(--green-light);color:var(--green);border-color:#BBF7D0}
+.tag-amber{background:var(--amber-light);color:var(--amber);border-color:#FDE68A}
+.tag-purple{background:var(--purple-light);color:var(--purple);border-color:#DDD6FE}
+.section-tabs{display:flex;gap:2px;background:var(--surface2);border-radius:var(--radius-sm);padding:3px;margin-bottom:1.5rem;width:fit-content;flex-wrap:wrap}
+.section-tab{padding:6px 14px;border-radius:4px;font-size:13px;font-weight:500;cursor:pointer;color:var(--text-secondary);background:transparent;border:none;transition:all 0.15s;display:flex;align-items:center;gap:5px;font-family:inherit}
+.section-tab.active{background:var(--surface);color:var(--text-primary);box-shadow:0 1px 3px rgba(0,0,0,0.08)}
+.panel{display:none}
+.panel.active{display:block}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:1.5rem}
+.kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem 1.25rem;box-shadow:0 1px 3px rgba(0,0,0,0.04)}
+.kpi-label{font-size:11px;font-weight:500;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px}
+.kpi-value{font-size:22px;font-weight:600;letter-spacing:-0.5px;font-family:'IBM Plex Mono',monospace}
+.kpi-delta{font-size:11px;margin-top:4px;font-weight:500}
+.kpi-delta.up{color:var(--green)}
+.kpi-delta.down{color:var(--red)}
+.chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;margin-bottom:1.5rem}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem;box-shadow:0 1px 3px rgba(0,0,0,0.04)}
+.chart-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.chart-card-title{font-size:13px;font-weight:600}
+.chart-card-subtitle{font-size:11px;color:var(--text-muted);margin-top:1px}
+.chart-container{position:relative;height:220px}
+.table-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.04);margin-bottom:1.5rem}
+.table-card-header{padding:1rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.table-scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{background:var(--surface2);padding:8px 14px;text-align:left;font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.4px;border-bottom:1px solid var(--border);white-space:nowrap}
+tbody tr{border-bottom:1px solid var(--border);transition:background 0.1s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:var(--surface2)}
+tbody td{padding:9px 14px}
+.td-num{font-family:'IBM Plex Mono',monospace;font-size:12px;text-align:right}
+.empty-state{text-align:center;padding:3rem 1rem;color:var(--text-muted)}
+.empty-state p{font-size:13px;margin-top:8px}
+.status-banner{display:none;padding:10px 14px;border-radius:var(--radius-sm);font-size:13px;margin-bottom:1rem;border:1px solid}
+.status-banner.success{background:var(--green-light);color:var(--green);border-color:#BBF7D0}
+.status-banner.error{background:var(--red-light);color:var(--red);border-color:#FECACA}
+.status-banner.info{background:var(--accent-light);color:var(--accent);border-color:#BFDBFE}
+.funding-timeline{position:relative;padding-left:1.5rem}
+.funding-timeline::before{content:'';position:absolute;left:7px;top:8px;bottom:8px;width:1px;background:var(--border)}
+.funding-item{position:relative;padding:12px 0 12px 1rem;border-bottom:1px solid var(--border)}
+.funding-item:last-child{border-bottom:none}
+.funding-item::before{content:'';position:absolute;left:-1.15rem;top:18px;width:10px;height:10px;border-radius:50%;background:var(--accent);border:2px solid var(--surface);box-shadow:0 0 0 1px var(--accent)}
+.funding-round{font-size:13px;font-weight:600}
+.funding-amount{font-size:20px;font-weight:600;font-family:'IBM Plex Mono',monospace;color:var(--accent)}
+.funding-meta{font-size:11px;color:var(--text-secondary);margin-top:2px}
+.team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.team-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;display:flex;align-items:center;gap:12px;box-shadow:0 1px 3px rgba(0,0,0,0.04)}
+.team-avatar{width:38px;height:38px;border-radius:50%;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;color:var(--text-secondary);flex-shrink:0;border:1px solid var(--border)}
+.team-name{font-size:13px;font-weight:600}
+.team-role{font-size:11px;color:var(--text-secondary);margin-top:1px}
+.raw-table-container{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.loading-overlay{display:none;position:fixed;inset:0;background:rgba(255,255,255,0.85);backdrop-filter:blur(4px);z-index:200;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+.spinner{width:32px;height:32px;border:2.5px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 0.7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.section-title{font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.6px}
+@media(max-width:640px){header{padding:0 1rem}main{padding:1rem}.chart-grid{grid-template-columns:1fr}.kpi-grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loading">
+  <div class="spinner"></div>
+  <span style="font-size:13px;color:var(--text-secondary)">파일 분석 중...</span>
+</div>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 3h5v5H2V3zm7 0h5v5H9V3zm-7 7h5v4H2v-4zm7 0h5v4H9v-4z"/></svg>
+    </div>
+    Company Intelligence
+  </div>
+  <div class="header-actions">
+    <button class="btn" id="reset-btn" style="display:none" onclick="resetApp()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      새 파일 업로드
+    </button>
+    <button class="btn btn-primary" id="export-btn" style="display:none" onclick="exportData()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      내보내기
+    </button>
+  </div>
+</header>
+
+<main>
+  <div id="status-banner" class="status-banner"></div>
+
+  <div id="upload-zone" onclick="document.getElementById('file-input').click()"
+       ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+    <div class="upload-icon">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="1.5">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </div>
+    <h2>기업 데이터 파일을 업로드하세요</h2>
+    <p>파일을 끌어다 놓거나 클릭해서 선택하세요</p>
+    <div class="file-types">
+      <span class="file-type-badge">📊 .xlsx / .xls</span>
+      <span class="file-type-badge">📄 .csv</span>
+      <span class="file-type-badge">📝 .docx</span>
+    </div>
+    <input type="file" id="file-input" accept=".xlsx,.xls,.csv,.docx" onchange="handleFile(event)">
+  </div>
+
+  <div id="company-bar">
+    <div class="company-name-block">
+      <div class="company-avatar" id="company-avatar">—</div>
+      <div>
+        <div class="company-name" id="company-name-display">—</div>
+        <div class="company-meta" id="company-meta-display"></div>
+      </div>
+    </div>
+    <div class="company-tags" id="company-tags"></div>
+  </div>
+
+  <div id="tabs-container" style="display:none">
+    <div class="section-tabs" id="section-tabs"></div>
+  </div>
+
+  <div id="panels-container"></div>
+</main>
+
+<script>
+let appData={raw:[],sheets:{},fileName:'',detectedTypes:new Set(),companyName:''};
+let charts={};
+
+const PALETTE={
+  blue:['#3B82F6','#93C5FD','#BFDBFE','#DBEAFE'],
+  green:['#22C55E','#86EFAC','#BBF7D0'],
+  amber:['#F59E0B','#FCD34D','#FDE68A'],
+  purple:['#8B5CF6','#C4B5FD','#DDD6FE'],
+  mixed:['#3B82F6','#22C55E','#F59E0B','#8B5CF6','#EF4444','#06B6D4','#EC4899','#14B8A6']
+};
+
+function handleDragOver(e){e.preventDefault();document.getElementById('upload-zone').classList.add('drag-over')}
+function handleDragLeave(){document.getElementById('upload-zone').classList.remove('drag-over')}
+function handleDrop(e){e.preventDefault();document.getElementById('upload-zone').classList.remove('drag-over');const f=e.dataTransfer.files[0];if(f)processFile(f)}
+function handleFile(e){const f=e.target.files[0];if(f)processFile(f)}
+
+function processFile(file){
+  const ext=file.name.split('.').pop().toLowerCase();
+  showLoading(true);
+  appData.fileName=file.name;
+  if(['xlsx','xls','csv'].includes(ext)){
+    const reader=new FileReader();
+    reader.onload=e=>{
+      try{
+        const wb=XLSX.read(e.target.result,{type:'array',cellDates:true});
+        parseWorkbook(wb);
+      }catch(err){showStatus('파일 읽기 오류: '+err.message,'error');showLoading(false)}
+    };
+    reader.readAsArrayBuffer(file);
+  }else if(ext==='docx'){
+    const reader=new FileReader();
+    reader.onload=e=>{
+      mammoth.extractRawText({arrayBuffer:e.target.result})
+        .then(r=>parseDocxText(r.value))
+        .catch(err=>{showStatus('DOCX 오류: '+err.message,'error');showLoading(false)});
+    };
+    reader.readAsArrayBuffer(file);
+  }else{showStatus('지원하지 않는 파일 형식입니다.','error');showLoading(false)}
+}
+
+function parseWorkbook(wb){
+  const allData={};
+  wb.SheetNames.forEach(name=>{
+    const ws=wb.Sheets[name];
+    const json=XLSX.utils.sheet_to_json(ws,{defval:''});
+    if(json.length>0)allData[name]=json;
+  });
+  appData.sheets=allData;
+  appData.raw=Object.values(allData)[0]||[];
+  detectAndRender(allData);
+}
+
+function parseDocxText(text){
+  const lines=text.split('\n').map(l=>l.trim()).filter(Boolean);
+  const sectionData={'General':[]};
+  let current='General';
+  lines.forEach(line=>{
+    const isHeader=line.match(/^(재무|Financial|Funding|펀딩|Team|팀|Product|제품|Market|시장|Overview|개요|Summary)/i)&&line.length<60;
+    if(isHeader){current=line;sectionData[current]=[];}
+    else{
+      const kv=line.match(/^([^:：]{1,40})[：:]\s*(.+)$/);
+      if(kv)sectionData[current].push({Key:kv[1].trim(),Value:kv[2].trim()});
+      else if(line.length>2)sectionData[current].push({'#':sectionData[current].length+1,Content:line});
+    }
+  });
+  const structured={};
+  Object.keys(sectionData).forEach(k=>{if(sectionData[k].length>0)structured[k]=sectionData[k]});
+  if(Object.keys(structured).length===0)structured['Document']=lines.map((l,i)=>({'#':i+1,Content:l}));
+  appData.sheets=structured;
+  appData.raw=Object.values(structured)[0]||[];
+  detectAndRender(structured);
+}
+
+const FIN_RE=/revenue|매출|sales|profit|이익|ebitda|arr|mrr|valuation|밸류|amount|금액|turnover|income/i;
+const FUND_RE=/round|series|seed|stage|investor|투자자|raised|pre.money|post.money/i;
+const TEAM_RE=/name|이름|성명|role|직책|title|position|department|부서|founder|ceo|cto/i;
+const PROD_RE=/product|제품|feature|기능|market|시장|competitor|경쟁|customer|고객|category|카테고리|price|가격/i;
+
+function detectDataType(data){
+  if(!data||data.length===0)return 'general';
+  const keys=Object.keys(data[0]).join(' ');
+  if(FUND_RE.test(keys))return 'funding';
+  if(FIN_RE.test(keys))return 'finance';
+  if(TEAM_RE.test(keys))return 'team';
+  if(PROD_RE.test(keys))return 'product';
+  return 'general';
+}
+
+function detectAndRender(sheets){
+  const firstSheet=Object.values(sheets)[0]||[];
+  let companyName=guessCompanyName(firstSheet)||appData.fileName.replace(/\.[^.]+$/,'');
+  appData.companyName=companyName;
+  const typedSheets={};
+  Object.entries(sheets).forEach(([name,data])=>{
+    const type=detectDataType(data);
+    typedSheets[name]={data,type};
+    appData.detectedTypes.add(type);
+  });
+  buildCompanyBar(companyName,typedSheets);
+  buildTabs(typedSheets);
+  buildPanels(typedSheets);
+  document.getElementById('upload-zone').style.display='none';
+  document.getElementById('company-bar').style.display='flex';
+  document.getElementById('tabs-container').style.display='block';
+  document.getElementById('reset-btn').style.display='flex';
+  document.getElementById('export-btn').style.display='flex';
+  showLoading(false);
+  showStatus('✓ '+Object.keys(sheets).length+'개 시트, 데이터 로드 완료','success');
+  setTimeout(hideStatus,3000);
+}
+
+function guessCompanyName(data){
+  if(!data||data.length===0)return null;
+  const keys=Object.keys(data[0]);
+  const k=keys.find(k=>/company.?name|기업명|회사명/i.test(k));
+  return k&&data[0][k]?String(data[0][k]):null;
+}
+
+function buildCompanyBar(name,typedSheets){
+  document.getElementById('company-name-display').textContent=name;
+  document.getElementById('company-avatar').textContent=name.charAt(0).toUpperCase();
+  const totalRows=Object.values(typedSheets).reduce((s,{data})=>s+data.length,0);
+  document.getElementById('company-meta-display').textContent=totalRows.toLocaleString()+'개 데이터 · '+Object.keys(typedSheets).length+'개 시트';
+  const tagColors={finance:'tag-blue',funding:'tag-green',team:'tag-purple',product:'tag-amber',general:''};
+  const tagLabels={finance:'재무',funding:'펀딩',team:'팀',product:'제품/시장',general:'일반'};
+  const el=document.getElementById('company-tags');
+  el.innerHTML='';
+  [...appData.detectedTypes].forEach(t=>{
+    const s=document.createElement('span');
+    s.className='tag '+(tagColors[t]||'');
+    s.textContent=tagLabels[t]||t;
+    el.appendChild(s);
+  });
+}
+
+function buildTabs(typedSheets){
+  const tabsEl=document.getElementById('section-tabs');
+  tabsEl.innerHTML='';
+  const icons={finance:'📊',funding:'💰',team:'👥',product:'🎯',general:'📋'};
+  Object.entries(typedSheets).forEach(([name,{type}],i)=>{
+    const btn=document.createElement('button');
+    btn.className='section-tab'+(i===0?' active':'');
+    btn.dataset.panel='panel-'+i;
+    btn.innerHTML=`<span>${icons[type]||'📋'}</span> ${name}`;
+    btn.onclick=()=>switchTab(btn,'panel-'+i);
+    tabsEl.appendChild(btn);
+  });
+  const rawBtn=document.createElement('button');
+  rawBtn.className='section-tab';
+  rawBtn.dataset.panel='panel-raw';
+  rawBtn.innerHTML='<span>⋯</span> Raw';
+  rawBtn.onclick=()=>switchTab(rawBtn,'panel-raw');
+  tabsEl.appendChild(rawBtn);
+}
+
+function switchTab(btn,panelId){
+  document.querySelectorAll('.section-tab').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active');
+  const panel=document.getElementById(panelId);
+  if(panel)panel.classList.add('active');
+}
+
+function buildPanels(typedSheets){
+  const container=document.getElementById('panels-container');
+  container.innerHTML='';
+  Object.values(charts).forEach(c=>c.destroy());
+  charts={};
+  Object.entries(typedSheets).forEach(([name,{data,type}],i)=>{
+    const div=document.createElement('div');
+    div.className='panel'+(i===0?' active':'');
+    div.id='panel-'+i;
+    if(type==='finance')div.innerHTML=buildFinancePanel(data,name,i);
+    else if(type==='funding')div.innerHTML=buildFundingPanel(data,name,i);
+    else if(type==='team')div.innerHTML=buildTeamPanel(data,name,i);
+    else if(type==='product')div.innerHTML=buildProductPanel(data,name,i);
+    else div.innerHTML=buildGeneralPanel(data,name,i);
+    container.appendChild(div);
+  });
+  const rawDiv=document.createElement('div');
+  rawDiv.className='panel';
+  rawDiv.id='panel-raw';
+  rawDiv.innerHTML=buildRawPanel(typedSheets);
+  container.appendChild(rawDiv);
+  requestAnimationFrame(()=>renderAllCharts(typedSheets));
+}
+
+function buildFinancePanel(data,name,idx){
+  const keys=Object.keys(data[0]||{});
+  const numCols=keys.filter(k=>data.filter(r=>!isNaN(parseNum(r[k]))&&r[k]!=='').length>data.length*0.3);
+  const yearCol=keys.find(k=>/year|연도|fiscal|fy|date/i.test(k));
+  const revCol=keys.find(k=>/revenue|매출|sales|turnover/i.test(k));
+  const profitCol=keys.find(k=>/profit|이익|operating|영업|ebitda/i.test(k));
+  const valCol=keys.find(k=>/valuation|밸류|ev|enterprise/i.test(k));
+  const latest=data[data.length-1]||{};
+  const prev=data[data.length-2]||{};
+  let kpis='';
+  const kpiCols=[revCol,profitCol,valCol].filter(Boolean);
+  kpiCols.slice(0,4).forEach(col=>{
+    const v=parseNum(latest[col]),pv=parseNum(prev[col]);
+    const delta=pv&&pv!==0?((v-pv)/Math.abs(pv)*100):null;
+    kpis+=`<div class="kpi-card"><div class="kpi-label">${col}</div><div class="kpi-value">${formatNum(v)}</div>${delta!==null?`<div class="kpi-delta ${delta>=0?'up':'down'}">${delta>=0?'▲':'▼'} ${Math.abs(delta).toFixed(1)}% YoY</div>`:''}</div>`;
+  });
+  numCols.filter(c=>!kpiCols.includes(c)).slice(0,4-kpiCols.length).forEach(col=>{
+    kpis+=`<div class="kpi-card"><div class="kpi-label">${col}</div><div class="kpi-value">${formatNum(parseNum(latest[col]))}</div></div>`;
+  });
+  const c1=`chart-f-${idx}-1`,c2=`chart-f-${idx}-2`;
+  return `<div class="kpi-grid">${kpis||`<div class="kpi-card"><div class="kpi-label">데이터</div><div class="kpi-value">${data.length}행</div></div>`}</div>
+  <div class="chart-grid">
+    ${(revCol||numCols[0])?`<div class="chart-card"><div class="chart-card-header"><div><div class="chart-card-title">${revCol||numCols[0]} 추이</div><div class="chart-card-subtitle">${yearCol?yearCol+' 기준':'시계열'}</div></div></div><div class="chart-container"><canvas id="${c1}" data-type="finance-bar" data-sheet="${idx}" data-xcol="${yearCol||''}" data-ycol="${revCol||numCols[0]}"></canvas></div></div>`:''}
+    ${numCols.length>=2?`<div class="chart-card"><div class="chart-card-header"><div><div class="chart-card-title">지표 비교</div></div></div><div class="chart-container"><canvas id="${c2}" data-type="finance-multi" data-sheet="${idx}"></canvas></div></div>`:''}
+  </div>
+  <div class="table-card"><div class="table-card-header"><div class="chart-card-title">${name}</div><span style="font-size:11px;color:var(--text-muted)">${data.length}행</span></div><div class="table-scroll">${buildTable(data,keys.slice(0,8))}</div></div>`;
+}
+
+function buildFundingPanel(data,name,idx){
+  const keys=Object.keys(data[0]||{});
+  const roundCol=keys.find(k=>/round|series|stage|단계/i.test(k));
+  const amountCol=keys.find(k=>/amount|금액|raised|투자액|size/i.test(k));
+  const dateCol=keys.find(k=>/date|년도|year|연도/i.test(k));
+  const investorCol=keys.find(k=>/investor|투자자|lead|vc/i.test(k));
+  const valCol=keys.find(k=>/valuation|밸류|post.money|pre.money/i.test(k));
+  const totalRaised=amountCol?data.reduce((s,r)=>s+(parseNum(r[amountCol])||0),0):0;
+  const latest=data[data.length-1]||{};
+  let timeline='';
+  [...data].reverse().forEach(row=>{
+    const round=roundCol?row[roundCol]:'';
+    const amount=amountCol?formatNum(parseNum(row[amountCol])):'';
+    const date=dateCol?row[dateCol]:'';
+    const inv=investorCol?row[investorCol]:'';
+    timeline+=`<div class="funding-item"><div style="display:flex;justify-content:space-between;align-items:flex-start"><div><div class="funding-round">${round||'Round'}</div>${inv?`<div class="funding-meta">${inv}</div>`:''}</div><div style="text-align:right">${amount?`<div class="funding-amount">${amount}</div>`:''} ${date?`<div class="funding-meta">${date}</div>`:''}</div></div></div>`;
+  });
+  const c=`chart-fund-${idx}`;
+  return `<div class="kpi-grid">
+    <div class="kpi-card"><div class="kpi-label">총 조달 금액</div><div class="kpi-value">${formatNum(totalRaised)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">투자 라운드 수</div><div class="kpi-value">${data.length}</div></div>
+    ${valCol&&latest[valCol]?`<div class="kpi-card"><div class="kpi-label">최근 밸류에이션</div><div class="kpi-value">${formatNum(parseNum(latest[valCol]))}</div></div>`:''}
+    ${roundCol?`<div class="kpi-card"><div class="kpi-label">최근 라운드</div><div class="kpi-value" style="font-size:16px;font-family:Inter">${latest[roundCol]||'—'}</div></div>`:''}
+  </div>
+  <div class="chart-grid">
+    ${amountCol?`<div class="chart-card"><div class="chart-card-header"><div><div class="chart-card-title">라운드별 조달액</div></div></div><div class="chart-container"><canvas id="${c}" data-type="funding-bar" data-sheet="${idx}" data-roundcol="${roundCol||''}" data-amountcol="${amountCol}"></canvas></div></div>`:''}
+    <div class="chart-card"><div class="chart-card-header"><div><div class="chart-card-title">투자 타임라인</div><div class="chart-card-subtitle">최신순</div></div></div><div style="overflow-y:auto;max-height:240px;padding:0 0.25rem"><div class="funding-timeline">${timeline}</div></div></div>
+  </div>
+  <div class="table-card"><div class="table-card-header"><div class="chart-card-title">${name}</div><span style="font-size:11px;color:var(--text-muted)">${data.length}건</span></div><div class="table-scroll">${buildTable(data,keys)}</div></div>`;
+}
+
+function buildTeamPanel(data,name,idx){
+  const keys=Object.keys(data[0]||{});
+  const nameCol=keys.find(k=>/^name$|이름|성명|person/i.test(k));
+  const roleCol=keys.find(k=>/role|직책|title|position/i.test(k));
+  const deptCol=keys.find(k=>/dept|department|부서|team/i.test(k));
+  let cards='';
+  data.forEach(row=>{
+    const n=nameCol?row[nameCol]:Object.values(row)[0];
+    const r=roleCol?row[roleCol]:'';
+    if(!n)return;
+    const init=String(n).split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
+    cards+=`<div class="team-card"><div class="team-avatar">${init}</div><div><div class="team-name">${n}</div>${r?`<div class="team-role">${r}</div>`:''}</div></div>`;
+  });
+  const c=`chart-team-${idx}`;
+  return `<div class="kpi-grid">
+    <div class="kpi-card"><div class="kpi-label">총 인원</div><div class="kpi-value">${data.length}</div></div>
+    ${deptCol?`<div class="kpi-card"><div class="kpi-label">부서 수</div><div class="kpi-value">${new Set(data.map(r=>r[deptCol]).filter(Boolean)).size}</div></div>`:''}
+    ${roleCol?`<div class="kpi-card"><div class="kpi-label">직책 종류</div><div class="kpi-value">${new Set(data.map(r=>r[roleCol]).filter(Boolean)).size}</div></div>`:''}
+  </div>
+  ${deptCol&&data.some(r=>r[deptCol])?`<div class="chart-grid"><div class="chart-card"><div class="chart-card-header"><div><div class="chart-card-title">부서별 인원</div></div></div><div class="chart-container"><canvas id="${c}" data-type="team-donut" data-sheet="${idx}" data-groupcol="${deptCol}"></canvas></div></div></div>`:''}
+  <div style="margin-bottom:1.5rem"><div class="section-header"><div class="section-title">팀 구성</div></div><div class="team-grid">${cards||'<div class="empty-state"><p>팀 데이터를 찾을 수 없습니다</p></div>'}</div></div>
+  <div class="table-card"><div class="table-card-header"><div class="chart-card-title">${name}</div></div><div class="table-scroll">${buildTable(data,keys)}</div></div>`;
+}
+
+function buildProductPanel(data,name,idx){
+  const keys=Object.keys(data[0]||{});
+  const catCol=keys.find(k=>/category|카테고리|segment|type|유형|tier|plan/i.test(k));
+  const numCols=keys.filter(k=>data.filter(r=>!isNaN(parseNum(r[k]))&&r[k]!=='').length>1);
+  const priceCol=keys.find(k=>/price|가격|cost|fee/i.test(k));
+  const nameCol2=keys.find(k=>/product|제품|feature|name|이름|item/i.test(k));
+  const c1=`chart-prod-${idx}-1`,c2=`chart-prod-${idx}-2`;
+  const avgPrice=priceCol&&data.filter(r=>parseNum(r[priceCol])).length?data.reduce((s,r)=>s+(parseNum(r[priceCol])||0),0)/data.filter(r=>parseNum(r[priceCol])).length:null;
+  return `<div class="kpi-grid">
+    <div class="kpi-card"><div class="kpi-label">항목 수</div><div class="kpi-value">${data.length}</div></div>
+    ${catCol?`<div class="kpi-card"><div class="kpi-label">카테고리</div><div class="kpi-value">${new Set(data.map(r=>r[catCol]).filter(Boolean)).size}</div></div>`:''}
+    ${avgPrice!==null?`<div class="kpi-card"><div class="kpi-label">평균 가격</div><div class="kpi-value">${formatNum(avgPrice)}</div></div>`:''}
+  </div>
+  <div class="chart-grid">
+    ${catCol?`<div class="chart-card"><div class="chart-card-header"><div><div class="chart-card-title">카테고리 분포</div></div></div><div class="chart-container"><canvas id="${c1}" data-type="product-donut" data-sheet="${idx}" data-groupcol="${catCol}"></canvas></div></div>`:''}
+    ${numCols.length>=1?`<div class="chart-card"><div class="chart-card-header"><div><div class="chart-card-title">${numCols[0]}</div></div></div><div class="chart-container"><canvas id="${c2}" data-type="product-bar" data-sheet="${idx}" data-xcol="${nameCol2||''}" data-ycol="${numCols[0]}"></canvas></div></div>`:''}
+  </div>
+  <div class="table-card"><div class="table-card-header"><div class="chart-card-title">${name}</div><span style="font-size:11px;color:var(--text-muted)">${data.length}개 항목</span></div><div class="table-scroll">${buildTable(data,keys)}</div></div>`;
+}
+
+function buildGeneralPanel(data,name,idx){
+  const keys=Object.keys(data[0]||{});
+  const numCols=keys.filter(k=>data.some(r=>!isNaN(parseNum(r[k]))&&r[k]!==''));
+  const c=`chart-gen-${idx}`;
+  return `<div class="kpi-grid">
+    <div class="kpi-card"><div class="kpi-label">총 행 수</div><div class="kpi-value">${data.length}</div></div>
+    <div class="kpi-card"><div class="kpi-label">컬럼 수</div><div class="kpi-value">${keys.length}</div></div>
+    ${numCols.length?`<div class="kpi-card"><div class="kpi-label">숫자형 컬럼</div><div class="kpi-value">${numCols.length}</div></div>`:''}
+  </div>
+  ${numCols.length?`<div class="chart-grid"><div class="chart-card"><div class="chart-card-header"><div><div class="chart-card-title">${numCols[0]}</div></div></div><div class="chart-container"><canvas id="${c}" data-type="general-bar" data-sheet="${idx}" data-ycol="${numCols[0]}"></canvas></div></div></div>`:''}
+  <div class="table-card"><div class="table-card-header"><div class="chart-card-title">${name}</div><span style="font-size:11px;color:var(--text-muted)">${data.length}행 × ${keys.length}열</span></div><div class="table-scroll">${buildTable(data,keys)}</div></div>`;
+}
+
+function buildRawPanel(typedSheets){
+  let html='';
+  Object.entries(typedSheets).forEach(([name,{data}])=>{
+    const keys=Object.keys(data[0]||{});
+    html+=`<div style="margin-bottom:1.5rem"><div class="section-header"><div class="section-title">${name}</div><span style="font-size:11px;color:var(--text-muted)">${data.length}행 × ${keys.length}열</span></div><div class="raw-table-container"><div class="table-scroll">${buildTable(data,keys,50)}</div></div></div>`;
+  });
+  return html||'<div class="empty-state"><p>데이터가 없습니다.</p></div>';
+}
+
+function buildTable(data,keys,maxRows=100){
+  if(!data||data.length===0)return '<div class="empty-state"><p>데이터 없음</p></div>';
+  const rows=data.slice(0,maxRows);
+  let html='<table><thead><tr>'+keys.map(k=>`<th>${k}</th>`).join('')+'</tr></thead><tbody>';
+  rows.forEach(row=>{
+    html+='<tr>'+keys.map(k=>{
+      const v=row[k];
+      const num=!isNaN(parseNum(v))&&v!=='';
+      return `<td class="${num?'td-num':''}">${v!==null&&v!==undefined?v:'—'}</td>`;
+    }).join('')+'</tr>';
+  });
+  html+='</tbody></table>';
+  if(data.length>maxRows)html+=`<div style="padding:8px 14px;font-size:11px;color:var(--text-muted);border-top:1px solid var(--border)">... ${data.length-maxRows}개 행 더 있음</div>`;
+  return html;
+}
+
+function renderAllCharts(typedSheets){
+  const sheetsArr=Object.values(typedSheets);
+  document.querySelectorAll('canvas[data-type]').forEach(canvas=>{
+    const type=canvas.dataset.type;
+    const idx=parseInt(canvas.dataset.sheet);
+    const data=sheetsArr[idx]?.data||[];
+    if(type==='finance-bar')renderBar(canvas,data);
+    else if(type==='finance-multi')renderMultiLine(canvas,data);
+    else if(type==='funding-bar')renderFundingBar(canvas,data);
+    else if(type==='team-donut'||type==='product-donut')renderDonut(canvas,data,canvas.dataset.groupcol);
+    else if(type==='product-bar'||type==='general-bar')renderSimpleBar(canvas,data);
+  });
+}
+
+function renderBar(canvas,data){
+  const xcol=canvas.dataset.xcol,ycol=canvas.dataset.ycol;
+  if(!ycol)return;
+  const labels=data.map((r,i)=>xcol?r[xcol]:`${i+1}`);
+  const values=data.map(r=>parseNum(r[ycol])||0);
+  newChart(canvas,'bar',{labels,datasets:[{label:ycol,data:values,backgroundColor:PALETTE.blue[0]+'CC',borderColor:PALETTE.blue[0],borderWidth:1,borderRadius:4}]},chartOpts(ycol));
+}
+
+function renderMultiLine(canvas,data){
+  const keys=Object.keys(data[0]||{});
+  const numCols=keys.filter(k=>data.filter(r=>!isNaN(parseNum(r[k]))&&r[k]!=='').length>1).slice(0,4);
+  if(!numCols.length)return;
+  const xCol=keys.find(k=>/year|연도|fiscal|fy|date/i.test(k));
+  const labels=data.map((r,i)=>xCol?r[xCol]:`${i+1}`);
+  newChart(canvas,'line',{labels,datasets:numCols.map((col,i)=>({label:col,data:data.map(r=>parseNum(r[col])||null),borderColor:PALETTE.mixed[i],backgroundColor:PALETTE.mixed[i]+'22',borderWidth:2,tension:0.3,fill:false,pointRadius:4}))},chartOpts());
+}
+
+function renderFundingBar(canvas,data){
+  const roundCol=canvas.dataset.roundcol,amountCol=canvas.dataset.amountcol;
+  if(!amountCol)return;
+  const labels=data.map((r,i)=>roundCol?r[roundCol]:`R${i+1}`);
+  const values=data.map(r=>parseNum(r[amountCol])||0);
+  newChart(canvas,'bar',{labels,datasets:[{label:'조달 금액',data:values,backgroundColor:PALETTE.green[0]+'CC',borderColor:PALETTE.green[0],borderWidth:1,borderRadius:4}]},chartOpts(amountCol));
+}
+
+function renderDonut(canvas,data,groupCol){
+  if(!groupCol)return;
+  const counts={};
+  data.forEach(r=>{const k=r[groupCol]||'Unknown';counts[k]=(counts[k]||0)+1});
+  const labels=Object.keys(counts);
+  newChart(canvas,'doughnut',{labels,datasets:[{data:labels.map(k=>counts[k]),backgroundColor:PALETTE.mixed.map(c=>c+'CC'),borderColor:'#fff',borderWidth:2}]},{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{font:{family:'Inter',size:11},padding:12,boxWidth:12}}}});
+}
+
+function renderSimpleBar(canvas,data){
+  const xcol=canvas.dataset.xcol,ycol=canvas.dataset.ycol;
+  if(!ycol)return;
+  const top=data.slice(0,15);
+  const labels=top.map((r,i)=>xcol?String(r[xcol]).slice(0,20):`${i+1}`);
+  const values=top.map(r=>parseNum(r[ycol])||0);
+  newChart(canvas,'bar',{labels,datasets:[{label:ycol,data:values,backgroundColor:PALETTE.purple[0]+'CC',borderColor:PALETTE.purple[0],borderWidth:1,borderRadius:4}]},chartOpts(ycol));
+}
+
+function newChart(canvas,type,data,options){
+  if(charts[canvas.id])charts[canvas.id].destroy();
+  charts[canvas.id]=new Chart(canvas,{type,data,options});
+}
+
+function chartOpts(){
+  return{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'#1A1A18',titleFont:{family:'Inter',size:12},bodyFont:{family:'IBM Plex Mono',size:12},padding:10,callbacks:{label:ctx=>' '+formatNum(ctx.parsed.y??ctx.parsed)}}},scales:{x:{grid:{display:false},ticks:{font:{family:'Inter',size:11},color:'#9E9C94',maxRotation:45}},y:{grid:{color:'#E5E3DC66'},ticks:{font:{family:'IBM Plex Mono',size:11},color:'#9E9C94',callback:v=>formatNum(v,true)}}}};
+}
+
+function parseNum(val){
+  if(val===null||val===undefined||val==='')return NaN;
+  if(typeof val==='number')return val;
+  const s=String(val).replace(/[$,₩€£¥%\s]/g,'');
+  const m=s.match(/^([\d.]+)([KkMmBb]?)$/);
+  if(!m)return parseFloat(s);
+  const n=parseFloat(m[1]);
+  const mul={'k':1e3,'m':1e6,'b':1e9}[m[2].toLowerCase()]||1;
+  return n*mul;
+}
+
+function formatNum(val,compact=false){
+  if(isNaN(val)||val===null||val===undefined)return '—';
+  const abs=Math.abs(val);
+  if(compact){
+    if(abs>=1e9)return (val/1e9).toFixed(1)+'B';
+    if(abs>=1e6)return (val/1e6).toFixed(1)+'M';
+    if(abs>=1e3)return (val/1e3).toFixed(1)+'K';
+    return val.toFixed(0);
+  }
+  if(abs>=1e9)return '$'+(val/1e9).toFixed(1)+'B';
+  if(abs>=1e6)return '$'+(val/1e6).toFixed(1)+'M';
+  if(abs>=1e3)return val.toLocaleString();
+  return val%1===0?val.toFixed(0):val.toFixed(2);
+}
+
+function showLoading(v){document.getElementById('loading').style.display=v?'flex':'none'}
+function showStatus(msg,type='info'){const el=document.getElementById('status-banner');el.textContent=msg;el.className='status-banner '+type;el.style.display='block'}
+function hideStatus(){document.getElementById('status-banner').style.display='none'}
+
+function resetApp(){
+  Object.values(charts).forEach(c=>c.destroy());
+  charts={};appData={raw:[],sheets:{},fileName:'',detectedTypes:new Set(),companyName:''};
+  document.getElementById('upload-zone').style.display='block';
+  document.getElementById('company-bar').style.display='none';
+  document.getElementById('tabs-container').style.display='none';
+  document.getElementById('panels-container').innerHTML='';
+  document.getElementById('reset-btn').style.display='none';
+  document.getElementById('export-btn').style.display='none';
+  document.getElementById('file-input').value='';
+  hideStatus();
+}
+
+function exportData(){
+  const wb=XLSX.utils.book_new();
+  Object.entries(appData.sheets).forEach(([name,data])=>{
+    const ws=XLSX.utils.json_to_sheet(data);
+    XLSX.utils.book_append_sheet(wb,ws,name.slice(0,31));
+  });
+  XLSX.writeFile(wb,`${appData.companyName||'export'}_dashboard.xlsx`);
+}
+</script>
+</body>
+</html>
